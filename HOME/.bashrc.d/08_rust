@@ -1,6 +1,10 @@
 # Rust utilities
 
-function r:rg() (
+if [[ -f "${HOME}/.cargo/env" ]]; then
+    . "${HOME}/.cargo/env"
+fi
+
+function r:rg() {
     if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
         echo "Usage: ${FUNCNAME[0]} [-h|--help] [ARG]..."
         echo "Grep over Rust source files"
@@ -11,10 +15,137 @@ function r:rg() (
         echo ""
         echo "Options:"
         echo "  -h, --help    print this screen and exit"
-        u:die -0
+        return 0
     elif [[ "${1:-}" == "--" ]]; then
         shift
     fi
 
     find . -name '*.rs' -type f -print | xargs grep --color=always "$@"
-)
+}
+
+function _:rm_cargo_env() {
+    if [[ -z "${1:-}" || ! -f "${1:-}" ]]; then
+        return
+    fi
+
+    sed -i -E -e '/^\. "\$HOME\/\.cargo\/env"$/d' "$1"
+}
+
+function r:uninstall() {
+    local opts
+
+    opts=$(
+        getopt \
+            --options h \
+            --longoptions help \
+            --name ${FUNCNAME[0]} \
+            -- \
+            "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
+    )
+
+    if [[ $? -ne 0 ]]; then
+        return 1
+    fi
+
+    eval set -- "${opts}"
+
+    while [[ $# -gt 0 ]]; do
+        case "${1:-}" in
+            -h | --help)
+                echo "Usage: ${FUNCNAME[0]} [-h|--help]"
+                echo "Uninstall Rust toolchain"
+                echo ""
+                echo "Remove \`\$HOME/.cargo\`, \`\$HOME/.rustup\`, and any" \
+                     "mention of"
+                echo "\`. \"\$HOME/.cargo/env\"\` from \`\$HOME/.bashrc\`," \
+                     "\`\$HOME/.bash_ignore\`,"
+                echo "\`\$HOME/.bash_profile\`, \`\$HOME/.profile\`, and"
+                echo "\`\$HOME/.zshenv\` (the last two are removed if they end"
+                echo "up empty)."
+                echo ""
+                echo "Options:"
+                echo "  -h, --help    print this screen and exit"
+                return 0
+            ;;
+            --)
+                shift
+                break
+            ;;
+            *)
+                _:error "${FUNCNAME[0]}: Internal error"
+                return 1
+            ;;
+        esac
+    done
+
+    rm -rf "${HOME}/.cargo" "${HOME}/.rustup"
+    _:rm_cargo_env "${HOME}/.bashrc"
+    _:rm_cargo_env "${HOME}/.bash_login"
+    _:rm_cargo_env "${HOME}/.bash_profile"
+    _:rm_cargo_env "${HOME}/.profile"
+    _:rm_empty_file "${HOME}/.profile"
+    _:rm_cargo_env "${HOME}/.zshenv"
+    _:rm_empty_file "${HOME}/.zshenv"
+}
+
+function r:install() {
+    local opts
+    local profile
+
+    opts=$(
+        getopt \
+            --options h \
+            --longoptions help \
+            --name ${FUNCNAME[0]} \
+            -- \
+            "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
+    )
+
+    if [[ $? -ne 0 ]]; then
+        return 1
+    fi
+
+    eval set -- "${opts}"
+
+    while [[ $# -gt 0 ]]; do
+        case "${1:-}" in
+            -h | --help)
+                echo "Usage: ${FUNCNAME[0]} [-h|--help] [PROFILE]"
+                echo "Install Rust toolchain"
+                echo ""
+                echo "First remove the old, then install the most recent Rust"
+                echo "toolchain. If no PROFILE is given, \`default\` is used"
+                echo "(other PROFILE choices are \`minimal\` and" \
+                     "\`complete\`)."
+                echo ""
+                echo "Options:"
+                echo "  -h, --help    print this screen and exit"
+                return 0
+            ;;
+            --)
+                shift
+                break
+            ;;
+            *)
+                _:error "${FUNCNAME[0]}: Internal error"
+                return 1
+            ;;
+        esac
+    done
+
+    profile="${1:-default}"
+
+    case "${profile}" in
+        default | minimal | complete)
+            :
+        ;;
+        *)
+            _:error "${FUNCNAME[0]}: Unknown profile: ${profile}"
+            return 1
+        ;;
+    esac
+
+    r:uninstall
+    curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
+    | sh -s -- -y --profile "${profile}" --no-modify-path
+}

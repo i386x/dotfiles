@@ -4,6 +4,12 @@ function _:error() {
     echo -e '\e[31;1m[ERROR]\e[0m\e[31m' $* '\e[0m' >&2
 }
 
+function _:rm_empty_file() {
+    if [[ "${1:-}" && -f "${1:-}" && -z "$(cat "${1:-}")" ]]; then
+        rm -f "$1"
+    fi
+}
+
 # See https://github.com/zesterer/ariadne/blob/main/src/draw.rs
 function _:draw() {
     case "${1:-}" in

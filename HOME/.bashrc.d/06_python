@@ -49,6 +49,7 @@ function py:venv() {
                 echo "  -h, --help       print this screen and exit"
                 echo "  -l, --list       list all venvs under ${root}"
                 echo "  --new=VENV       create VENV under ${root}"
+                unset actions
                 return 0
             ;;
             -l | --list)
@@ -66,6 +67,7 @@ function py:venv() {
             ;;
             *)
                 _:error "${FUNCNAME[0]}: Internal error"
+                unset actions
                 return 1
             ;;
         esac
@@ -102,8 +104,12 @@ function py:venv() {
                 ;;
             esac
         done
+        unset action
+        unset actions
         return ${exitcode}
     fi
+
+    unset actions
 
     if [[ -z "${venv}" || ! -d "${root}/${venv}" ]]; then
         _:error "${FUNCNAME[0]}: venv '${venv}' does not exist"

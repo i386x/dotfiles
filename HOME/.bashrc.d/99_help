@@ -2,7 +2,10 @@
 
 function _:help() {
     cat <<-EOF
+	c:du                Check how many space is occupied by containers
+	c:prune             Remove all unused container data
 	c:ps                Show all active containers
+	c:reset             Reset container storage back to default state
 	git:du              Print the git repository's disk usage
 	git:project         Print the name of the git remote origin (without .git suffix)
 	git:status          Print the status of git repositories
@@ -10,7 +13,9 @@ function _:help() {
 	help:               Get a help
 	pdf:merge           Merge PDF files into one PDF document
 	py:venv             Manage Python venvs
+	r:install           Install Rust toolchain
 	r:rg                Grep over Rust source files
+	r:uninstall         Uninstall Rust toolchain
 	t:cfg               Configure Trustification
 	t:down              Put down Trustification containers
 	t:lint              Run checks on a project from Trustification
