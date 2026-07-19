@@ -49,16 +49,38 @@ function _:trustification_config_variable() {
     fi
 }
 
-function t:cfg() (
-    local opts
+function _:trustification_show_config_variables() {
     local c
     local r
+
+    c="$(_:color bold-cyan)"
+    r="$(_:color reset)"
+    while [[ $# -gt 0 ]]; do
+        if [[ -z "${1:-}" ]]; then
+            shift
+            continue
+        fi
+        if [[ ! -v "$1" ]]; then
+            echo "$1: unset"
+        elif [[ -z "${!1:-}" ]]; then
+            echo "$1="
+        else
+            echo -e "$1=${c}${!1}${r}"
+        fi
+        shift
+    done
+}
+
+function t:cfg() (
+    local opts
+    local d
 
     opts=$(
         getopt \
             --options h \
             --longoptions help \
             --longoptions jobs:,jobs-default \
+            --longoptions no-debuginfo,debuginfo-default \
             --longoptions reset \
             --longoptions rust-log:,no-rust-log,rust-log-off \
             --longoptions show \
@@ -81,16 +103,26 @@ function t:cfg() (
 
     while [[ $# -gt 0 ]]; do
         case "${1:-}" in
+            --debuginfo-default)
+                unset \
+                    CARGO_PROFILE_DEV_DEBUG \
+                    CARGO_PROFILE_TEST_DEBUG
+                shift
+            ;;
             -h | --help)
+                d="CARGO_PROFILE_{DEV,TEST}_DEBUG"
+
                 echo "Usage: ${FUNCNAME[0]} [OPTION]..."
                 echo "Configure Trustification"
                 echo ""
                 echo "Options:"
+                echo "  --debuginfo-default         unset ${d} variables"
                 echo "  -h, --help                  print this screen and exit"
                 echo "  --jobs=N                    set CARGO_BUILD_JOBS" \
                                                    "variable to N"
                 echo "  --jobs-default              unset CARGO_BUILD_JOBS" \
                                                    "variable"
+                echo "  --no-debuginfo              set ${d} variables to 0"
                 echo "  --no-rust-log               unset RUST_LOG variable"
                 echo "  --reset                     unset all variables"
                 echo "  --rust-log=FILTERS          set RUST_LOG variable to" \
@@ -122,6 +154,11 @@ function t:cfg() (
                 unset CARGO_BUILD_JOBS
                 shift
             ;;
+            --no-debuginfo)
+                export CARGO_PROFILE_DEV_DEBUG=0
+                export CARGO_PROFILE_TEST_DEBUG=0
+                shift
+            ;;
             --no-rust-log | --rust-log-off)
                 unset RUST_LOG
                 shift
@@ -129,6 +166,8 @@ function t:cfg() (
             --reset)
                 unset \
                     CARGO_BUILD_JOBS \
+                    CARGO_PROFILE_DEV_DEBUG \
+                    CARGO_PROFILE_TEST_DEBUG \
                     RUST_LOG \
                     WITH_COLLECTORS \
                     WITH_GUAC \
@@ -140,13 +179,14 @@ function t:cfg() (
                 shift 2
             ;;
             --show)
-                c="$(_:color bold-cyan)"
-                r="$(_:color reset)"
-                echo -e "CARGO_BUILD_JOBS=${c}${CARGO_BUILD_JOBS:-}${r}"
-                echo -e "RUST_LOG=${c}${RUST_LOG:-}${r}"
-                echo -e "WITH_COLLECTORS=${c}${WITH_COLLECTORS:-}${r}"
-                echo -e "WITH_GUAC=${c}${WITH_GUAC:-}${r}"
-                echo -e "WITH_TRUSTIFICATION=${c}${WITH_TRUSTIFICATION:-}${r}"
+                _:trustification_show_config_variables \
+                    CARGO_BUILD_JOBS \
+                    CARGO_PROFILE_DEV_DEBUG \
+                    CARGO_PROFILE_TEST_DEBUG \
+                    RUST_LOG \
+                    WITH_COLLECTORS \
+                    WITH_GUAC \
+                    WITH_TRUSTIFICATION
                 shift
             ;;
             --with-all)
@@ -191,6 +231,8 @@ function t:cfg() (
 
     {
         _:trustification_config_variable CARGO_BUILD_JOBS
+        _:trustification_config_variable CARGO_PROFILE_DEV_DEBUG
+        _:trustification_config_variable CARGO_PROFILE_TEST_DEBUG
         _:trustification_config_variable RUST_LOG
         _:trustification_config_variable WITH_COLLECTORS
         _:trustification_config_variable WITH_GUAC
@@ -217,6 +259,11 @@ function _:trustification_compose() (
                 ${WITH_COLLECTORS:+-f \
                     ./deploy/compose/compose-collectors.yaml \
                 } \
+                "$@"
+        ;;
+        trustify)
+            podman-compose \
+                -f ./etc/deploy/compose/compose.yaml \
                 "$@"
         ;;
         *)
@@ -284,6 +331,18 @@ function _:trustification_lint() {
     cargo fmt --check --manifest-path spog/ui/Cargo.toml
     cargo clippy --all-targets --all-features -- \
         -D warnings -D clippy::unwrap_used
+}
+
+function _:trustify_lint() {
+    cargo fmt --check
+    cargo check
+    cargo clippy \
+        --all-targets \
+        --all-features \
+        -- \
+        -D warnings \
+        -D clippy::unwrap_used \
+        -D clippy::expect_used
 }
 
 function t:lint() (
