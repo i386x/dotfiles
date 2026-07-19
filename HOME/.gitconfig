@@ -1,0 +1,11 @@
+[user]
+	email = jkucera@redhat.com
+	name = Jiri Kucera
+[core]
+	editor = vim
+[tar "tar.xz"]
+	command = xz -c
+[tar "tar.bz2"]
+	command = bzip2 -c
+[init]
+	defaultBranch = main
