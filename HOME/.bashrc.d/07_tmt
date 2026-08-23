@@ -1,3 +1,5 @@
 # Test management tool utilities
 
-eval "$(_TMT_COMPLETE=source_bash tmt)"
+if command -v tmt >/dev/null 2>&1; then
+    eval "$(_TMT_COMPLETE=source_bash tmt)"
+fi
