@@ -8,7 +8,7 @@ function git:project() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -53,7 +53,7 @@ function git:topdir() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -108,7 +108,7 @@ function git:du() (
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -157,83 +157,66 @@ function _:get_git_dirs() (
     done
 )
 
+function _:print_git_branch_info_banner() {
+    # need_nl*2 + need_banner
+    case "${1:-0}" in
+        0) : ;;
+        1) _:hi_command "git branch -vv" ;;
+        2) echo "" ;;
+        *) echo ""; _:hi_command "git branch -vv" ;;
+    esac
+    return 0
+}
+
 function _:git_project_status() (
-    declare -A locals
-    declare -A remotes
-    local current
-    local neednl
-    local branch
-    local remote
-    local cherry
+    local FORMAT
+    local flags
+    local refname
+    local upstream
+    local track
 
     cd "${1:-.}"
 
-    if [[ -n "$(git status --porcelain)" ]]; then
+    # need_nl*2 + need_banner
+    flags=1
+
+    # First handle the active branch
+    if [[ -n "$(git status \
+        --porcelain \
+        --show-stash \
+        -unormal \
+        --ignore-submodules=none \
+        --renames \
+    )" ]]; then
         _:hi_command 'git status'
-        git -c color.ui=always status
-        u:die -0
+        git -c color.ui=always status \
+            --show-stash \
+            --ignore-submodules=none \
+            --renames
+        flags=$(( flags | 2 ))
     fi
 
-    while read -r; do
-        key=$(echo ${REPLY} | sed -e 's/\*//g' -e 's/ //g')
-        if [[ "${REPLY}" =~ \* ]]; then
-            locals["${key}"]=1
-        else
-            locals["${key}"]=0
-        fi
-    done < <(git branch --color=never)
+    FORMAT='%(refname:short)'
+    FORMAT+=' %(if)%(upstream:short)%(then)%(upstream:short)%(else)-/-%(end)'
+    FORMAT+=' %(if)%(upstream:track)%(then)%(upstream:track)%(else)[=]%(end)'
 
-    while read -r; do
-        if [[ "${REPLY}" =~ ([^ ]+).* ]]; then
-            remote="${BASH_REMATCH[1]}"
-            branch="${remote##*/}"
-            if [[ -n "${locals[${branch}]}" ]]; then
-                remotes["${remote}"]="${branch}"
-            fi
+    # Then go over local branches and print what needs to be tracked and/or
+    # pushed upstream
+    while read -r refname upstream track; do
+        if [[ "${upstream}" == '-/-' ]]; then
+            _:print_git_branch_info_banner ${flags}; flags=$?
+            echo "Branch ${refname} is not tracked."
         fi
-    done < <(git branch -r --color=never)
-
-    current="$(git branch --show-current)"
-    neednl=0
-
-    for branch in "${!locals[@]}"; do
-        if [[ "${locals[${branch}]}" -ne 1 ]]; then
-            git checkout "${branch}" \
-                >/dev/null \
-                2> >(while read -r; do _:error ${REPLY} 2>&1; done)
+        if [[ "${track}" == '[gone]' ]]; then
+            _:print_git_branch_info_banner ${flags}; flags=$?
+            echo "Branch ${refname} has unknown upstream ref."
         fi
-
-        if [[ -n "$(git status --porcelain)" ]]; then
-            if [[ ${neednl} -eq 1 ]]; then
-                echo ""
-            fi
-            _:hi_command "git status" "${branch}"
-            git -c color.ui=always status
-            neednl=1
+        if [[ "${track}" =~ ahead[\ ]+([[:digit:]]+) ]]; then
+            _:print_git_branch_info_banner ${flags}; flags=$?
+            echo "Branch ${refname} is ahead of ${upstream} by" \
+                 "${BASH_REMATCH[1]} commits."
         fi
-
-        if [[ "${locals[${branch}]}" -ne 1 ]]; then
-            git checkout "${current}" \
-                >/dev/null \
-                2> >(while read -r; do _:error ${REPLY} 2>&1; done)
-        fi
-    done
-
-    for remote in "${!remotes[@]}"; do
-        branch="${remotes[${remote}]}"
-        cherry="$( \
-            git cherry -v "${remote}" "${branch}" \
-            2> >(while read -r; do _:error ${REPLY} 2>&1; done) \
-        )"
-        if [[ -n "${cherry}" ]]; then
-            if [[ ${neednl} -eq 1 ]]; then
-                echo ""
-            fi
-            _:hi_command "git cherry -v '${remote}' '${branch}'"
-            echo "${cherry}"
-            neednl=1
-        fi
-    done
+    done < <(git branch -vv --color=never --format="${FORMAT}")
 )
 
 function git:status() (
@@ -244,7 +227,7 @@ function git:status() (
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -293,7 +276,7 @@ function git:status() (
         u:die -0
     fi
 
-    less -Rf <(
+    less -LRf <(
         _:draw_tree_init
 
         for project in "${projects[@]}"; do

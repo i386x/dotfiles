@@ -88,7 +88,7 @@ function t:cfg() (
             --longoptions with-collectors,without-collectors \
             --longoptions with-guac,without-guac \
             --longoptions with-trustification,without-trustification \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -353,7 +353,7 @@ function t:lint() (
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )

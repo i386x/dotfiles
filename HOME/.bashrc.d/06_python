@@ -16,7 +16,7 @@ function py:venv() {
         getopt \
             --options h,l \
             --longoptions delete:,help,list,new: \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -86,8 +86,10 @@ function py:venv() {
                     fi
                 ;;
                 L:*)
-                    ls -la "${root}"
-                    exitcode=$?
+                    if [[ -d "${root}" ]]; then
+                        ls -la "${root}"
+                        exitcode=$?
+                    fi
                 ;;
                 N:*)
                     venv="${action:2}"

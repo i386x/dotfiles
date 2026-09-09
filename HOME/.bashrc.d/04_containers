@@ -52,7 +52,7 @@ function c:du() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -94,7 +94,7 @@ function c:prune() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -136,7 +136,7 @@ function c:reset() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )

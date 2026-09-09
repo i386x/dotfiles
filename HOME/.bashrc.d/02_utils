@@ -309,7 +309,7 @@ function _:draw_tree_annotation() {
                 echo -n "${indent} "
             ;;
             parent | aparent)
-                if [ ${drew} != "annotation" ]; then
+                if [ "${drew}" != "annotation" ]; then
                     echo -n "${indent}"
                     echo -n "$(_:draw lcross)$(_:draw hbar)$(_:draw rcross)"
                 else
@@ -317,7 +317,7 @@ function _:draw_tree_annotation() {
                 fi
             ;;
             leaf | aleaf)
-                if [ ${drew} != "annotation" ]; then
+                if [ "${drew}" != "annotation" ]; then
                     echo -n "${indent}"
                     echo -n "$(_:draw lbot)$(_:draw hbar)$(_:draw rcross)"
                 else
@@ -448,9 +448,9 @@ function u:error() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
-            "$@" 2> >(while read -r; do _:error ${REPLY}; done)
+            "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
 
     if [[ $? -ne 0 ]]; then
@@ -504,7 +504,7 @@ function u:die() {
         getopt \
             --options h \
             --longoptions help,exitcode: \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -603,9 +603,9 @@ function u:build_help() (
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
-            "$@" 2> >(while read -r; do _:error ${REPLY}; done)
+            "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
 
     if [[ $? -ne 0 ]]; then
@@ -646,9 +646,9 @@ function help:() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
-            "$@" 2> >(while read -r; do _:error ${REPLY}; done)
+            "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
 
     if [[ $? -ne 0 ]]; then

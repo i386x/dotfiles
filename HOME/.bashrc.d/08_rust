@@ -38,7 +38,7 @@ function r:uninstall() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
@@ -96,7 +96,7 @@ function r:install() {
         getopt \
             --options h \
             --longoptions help \
-            --name ${FUNCNAME[0]} \
+            --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
     )
