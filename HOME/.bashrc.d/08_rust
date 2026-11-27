@@ -88,6 +88,22 @@ function r:uninstall() {
     _:rm_empty_file "${HOME}/.zshenv"
 }
 
+function _:rust_component_installed() {
+    rustup component list --installed | grep -qEe '^'"${1:-}-"
+}
+
+function _:rust_component_add() {
+    rustup component add "$@"
+}
+
+function _:rust_binary_installed() {
+    test -x "${HOME}/.cargo/bin/${1:-}"
+}
+
+function _:rust_binary_install() {
+    cargo install -j 1 "$@"
+}
+
 function r:install() {
     local opts
     local profile
@@ -148,4 +164,17 @@ function r:install() {
     r:uninstall
     curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs \
     | sh -s -- -y --profile "${profile}" --no-modify-path
+
+    _:rust_component_installed clippy || _:rust_component_add clippy
+    _:rust_component_installed rustfmt || _:rust_component_add rustfmt
+    _:rust_component_installed llvm-tools || {
+        _:rust_component_add llvm-tools-preview
+    }
+
+    _:rust_binary_installed cargo-llvm-cov || {
+        _:rust_binary_install cargo-llvm-cov
+    }
+    _:rust_binary_installed cargo-nextest || {
+        _:rust_binary_install cargo-nextest --locked
+    }
 }

@@ -20,6 +20,7 @@ function _:help() {
 	t:down              Put down Trustification containers
 	t:lint              Run checks on a project from Trustification
 	t:logs              Display Trustification containers logs
+	t:serve             Serve a Trustification project test coverage reports
 	t:test              Run a test suite on a project from Trustification
 	t:up                Bring up Trustification containers
 	u:build_help        Build a help

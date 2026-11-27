@@ -2,8 +2,7 @@
 
 function _:trustification_check_project() {
     case "$(git:project)" in
-        trustification \
-        | trustify \
+        trustify \
         | guac-rs \
         | sikula)
             return 0
@@ -73,21 +72,15 @@ function _:trustification_show_config_variables() {
 
 function t:cfg() (
     local opts
-    local d
 
     opts=$(
         getopt \
             --options h \
             --longoptions help \
             --longoptions jobs:,jobs-default \
-            --longoptions no-debuginfo,debuginfo-default \
             --longoptions reset \
             --longoptions rust-log:,no-rust-log,rust-log-off \
             --longoptions show \
-            --longoptions with-all \
-            --longoptions with-collectors,without-collectors \
-            --longoptions with-guac,without-guac \
-            --longoptions with-trustification,without-trustification \
             --name "${FUNCNAME[0]}" \
             -- \
             "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
@@ -103,47 +96,22 @@ function t:cfg() (
 
     while [[ $# -gt 0 ]]; do
         case "${1:-}" in
-            --debuginfo-default)
-                unset \
-                    CARGO_PROFILE_DEV_DEBUG \
-                    CARGO_PROFILE_TEST_DEBUG
-                shift
-            ;;
             -h | --help)
-                d="CARGO_PROFILE_{DEV,TEST}_DEBUG"
-
                 echo "Usage: ${FUNCNAME[0]} [OPTION]..."
                 echo "Configure Trustification"
                 echo ""
                 echo "Options:"
-                echo "  --debuginfo-default         unset ${d} variables"
                 echo "  -h, --help                  print this screen and exit"
                 echo "  --jobs=N                    set CARGO_BUILD_JOBS" \
                                                    "variable to N"
                 echo "  --jobs-default              unset CARGO_BUILD_JOBS" \
                                                    "variable"
-                echo "  --no-debuginfo              set ${d} variables to 0"
                 echo "  --no-rust-log               unset RUST_LOG variable"
                 echo "  --reset                     unset all variables"
                 echo "  --rust-log=FILTERS          set RUST_LOG variable to" \
                                                    "FILTERS"
                 echo "  --rust-log-off              unset RUST_LOG variable"
                 echo "  --show                      show all variables"
-                echo "  --with-all                  set all WITH_* variables" \
-                                                   "to \"yes\""
-                echo "  --with-collectors           set WITH_COLLECTORS" \
-                                                   "variable to \"yes\""
-                echo "  --with-guac                 set WITH_GUAC variable" \
-                                                   "to \"yes\""
-                echo "  --with-trustification       set WITH_TRUSTIFICATION" \
-                                                   "variable to \"yes\""
-                echo "  --without-collectors        unset WITH_COLLECTORS" \
-                                                   "variable"
-                echo "  --without-guac              unset WITH_GUAC" \
-                                                   "variable"
-                echo "  --without-trustification    unset" \
-                                                   "WITH_TRUSTIFICATION" \
-                                                   "variable"
                 u:die -0
             ;;
             --jobs)
@@ -154,24 +122,12 @@ function t:cfg() (
                 unset CARGO_BUILD_JOBS
                 shift
             ;;
-            --no-debuginfo)
-                export CARGO_PROFILE_DEV_DEBUG=0
-                export CARGO_PROFILE_TEST_DEBUG=0
-                shift
-            ;;
             --no-rust-log | --rust-log-off)
                 unset RUST_LOG
                 shift
             ;;
             --reset)
-                unset \
-                    CARGO_BUILD_JOBS \
-                    CARGO_PROFILE_DEV_DEBUG \
-                    CARGO_PROFILE_TEST_DEBUG \
-                    RUST_LOG \
-                    WITH_COLLECTORS \
-                    WITH_GUAC \
-                    WITH_TRUSTIFICATION
+                unset CARGO_BUILD_JOBS RUST_LOG
                 shift
             ;;
             --rust-log)
@@ -181,42 +137,7 @@ function t:cfg() (
             --show)
                 _:trustification_show_config_variables \
                     CARGO_BUILD_JOBS \
-                    CARGO_PROFILE_DEV_DEBUG \
-                    CARGO_PROFILE_TEST_DEBUG \
-                    RUST_LOG \
-                    WITH_COLLECTORS \
-                    WITH_GUAC \
-                    WITH_TRUSTIFICATION
-                shift
-            ;;
-            --with-all)
-                export WITH_COLLECTORS="yes"
-                export WITH_GUAC="yes"
-                export WITH_TRUSTIFICATION="yes"
-                shift
-            ;;
-            --with-collectors)
-                export WITH_COLLECTORS="yes"
-                shift
-            ;;
-            --with-guac)
-                export WITH_GUAC="yes"
-                shift
-            ;;
-            --with-trustification)
-                export WITH_TRUSTIFICATION="yes"
-                shift
-            ;;
-            --without-collectors)
-                unset WITH_COLLECTORS
-                shift
-            ;;
-            --without-guac)
-                unset WITH_GUAC
-                shift
-            ;;
-            --without-trustification)
-                unset WITH_TRUSTIFICATION
+                    RUST_LOG
                 shift
             ;;
             --)
@@ -231,12 +152,7 @@ function t:cfg() (
 
     {
         _:trustification_config_variable CARGO_BUILD_JOBS
-        _:trustification_config_variable CARGO_PROFILE_DEV_DEBUG
-        _:trustification_config_variable CARGO_PROFILE_TEST_DEBUG
         _:trustification_config_variable RUST_LOG
-        _:trustification_config_variable WITH_COLLECTORS
-        _:trustification_config_variable WITH_GUAC
-        _:trustification_config_variable WITH_TRUSTIFICATION
     } > "$(_:trustification_config)"
 )
 
@@ -246,24 +162,10 @@ function _:trustification_compose() (
     _:trustification_load_config
 
     case "$(git:project)" in
-        trustification)
-            export SELINUX_VOLUME_OPTIONS=':Z'
-            podman-compose \
-                -f ./deploy/compose/compose.yaml \
-                ${WITH_GUAC:+-f \
-                    ./deploy/compose/compose-guac.yaml \
-                } \
-                ${WITH_TRUSTIFICATION:+-f \
-                    ./deploy/compose/compose-trustification.yaml \
-                } \
-                ${WITH_COLLECTORS:+-f \
-                    ./deploy/compose/compose-collectors.yaml \
-                } \
-                "$@"
-        ;;
         trustify)
             podman-compose \
                 -f ./etc/deploy/compose/compose.yaml \
+                -f ./etc/deploy/compose/compose-s3mock.yaml \
                 "$@"
         ;;
         *)
@@ -326,63 +228,94 @@ function t:logs() (
     _:compose_logs _:trustification_compose "$@"
 )
 
-function _:trustification_lint() {
-    cargo fmt --check
-    cargo fmt --check --manifest-path spog/ui/Cargo.toml
-    cargo clippy --all-targets --all-features -- \
-        -D warnings -D clippy::unwrap_used
+function _:trustification_cargo() {
+    CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1} \
+    cargo \
+        --config 'profile.dev.package."*".debug=false' \
+        --config 'profile.test.package."*".debug=false' \
+        "$@"
 }
 
 function _:trustify_lint() {
-    cargo fmt --check
-    cargo check
-    cargo clippy \
-        --all-targets \
-        --all-features \
-        -- \
-        -D warnings \
-        -D clippy::unwrap_used \
-        -D clippy::expect_used
-}
-
-function t:lint() (
-    local opts
-    local linter
-
-    opts=$(
-        getopt \
-            --options h \
-            --longoptions help \
-            --name "${FUNCNAME[0]}" \
-            -- \
-            "$@" 2> >(while read -r; do _:error "${REPLY}"; done)
-    )
-
-    if [[ $? -ne 0 ]]; then
-        u:die
+    if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+        echo "Usage: t:lint ... [--] [-h|--help] [LINTER]..."
+        echo "Run checks on Trustify"
+        echo ""
+        echo "Options:"
+        echo "  -h, --help    print this screen and exit"
+        echo ""
+        echo "Positional arguments:"
+        echo "  LINTER        a specific linter to run (can be used multiple"
+        echo "                times); possible values are:"
+        echo "                  format     run \`cargo fmt --check\`"
+        echo "                  check      run \`cargo check\`"
+        echo "                  clippy     run \`cargo clippy\`"
+        echo "                  openapi    run \`cargo xtask openapi\`"
+        echo "                  schemas    run \`cargo xtask" \
+             "generate-schemas\`"
+        echo "                if no linter is given, all linters are run"
+        u:die -0
     fi
 
-    eval set -- "${opts}"
+    if [[ -z "${1:-}" ]]; then
+        set -- format check clippy openapi schemas
+    fi
 
     while [[ $# -gt 0 ]]; do
         case "${1:-}" in
-            -h | --help)
-                echo "Usage: ${FUNCNAME[0]} [-h|--help]"
-                echo "Run checks on a project from Trustification"
-                echo ""
-                echo "Options:"
-                echo "  -h, --help    print this screen and exit"
-                u:die -0
+            format)
+                _:trustification_cargo fmt --check
             ;;
-            --)
-                shift
-                break
+            check)
+                _:trustification_cargo check
+            ;;
+            clippy)
+                _:trustification_cargo clippy \
+                    --all-targets \
+                    --all-features \
+                    -- \
+                    -D warnings \
+                    -D clippy::unwrap_used \
+                    -D clippy::expect_used \
+                    -D clippy::panic \
+                    -D clippy::todo \
+                    -D clippy::unimplemented
+            ;;
+            openapi)
+                _:trustification_cargo xtask openapi
+            ;;
+            schemas)
+                _:trustification_cargo xtask generate-schemas
             ;;
             *)
-                u:die "${FUNCNAME[0]}: Internal error"
+                u:die "Invalid linter name: \`${1:-}\`"
             ;;
         esac
+        shift
     done
+}
+
+function t:lint() (
+    local linter
+
+    if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+        echo "Usage: ${FUNCNAME[0]} [-h|--help] [ARG]..."
+        echo "Run checks on a project from Trustification"
+        echo ""
+        echo "The rest of unprocessed arguments is passed to the project"
+        echo "specific linting function."
+        echo ""
+        echo "Options:"
+        echo "  -h, --help    print this screen and exit"
+        echo ""
+        echo "Examples:"
+        echo "  ${FUNCNAME[0]} -- --help"
+        echo "    print a help screen for the project specific linting"
+        echo "    function"
+        u:die -0
+    elif [[ "${1:-}" == "--" ]]; then
+        shift
+    fi
 
     _:trustification_topdir
 
@@ -391,33 +324,18 @@ function t:lint() (
         u:die "${FUNCNAME[0]}: ${linter} is not implemented"
     fi
 
-    "${linter}"
+    "${linter}" "$@"
 )
 
-function _:trustification_test_opts() {
-    local ddash_seen
-
-    ddash_seen=0
-
-    while [[ $# -gt 0 ]]; do
-        echo -n " '${1:-}'"
-        if [[ "${1:-}" == "--" && ${ddash_seen} -eq 0 ]]; then
-            echo -n " '--exact' '--nocapture' '--test-threads' '1'"
-            ddash_seen=1
-        fi
-        shift
-    done
-
-    if [[ ${ddash_seen} -eq 0 ]]; then
-        echo -n " '--' '--exact' '--nocapture' '--test-threads' '1'"
-    fi
-}
-
-function _:trustification_test() {
-    eval set -- "$(_:trustification_test_opts "$@")"
-
-    RUST_LOG=${RUST_LOG:-tantivy=off,info} cargo test \
-        -p integration-tests \
+function _:trustify_test() {
+    RUST_LOG=${RUST_LOG:-info,sqlx=error,sea_orm=error} \
+    TRUSTIFY_S3_AWS_REGION=${TRUSTIFY_S3_AWS_REGION:-eu-west-1} \
+    TRUSTIFY_S3_AWS_BUCKET=${TRUSTIFY_S3_AWS_BUCKET:-guacsec-migration-dumps} \
+    _:trustification_cargo llvm-cov nextest \
+        --html \
+        -j 1 \
+        --all-features \
+        --no-capture \
         "$@"
 }
 
@@ -428,7 +346,8 @@ function t:test() (
         echo "Usage: ${FUNCNAME[0]} [-h|--help] [ARG]..."
         echo "Run a test suite on a project from Trustification"
         echo ""
-        echo "The rest of unprocessed arguments is passed to \`cargo test\`."
+        echo "The rest of unprocessed arguments is passed to \`cargo test\`"
+        echo "or its equivalent."
         echo ""
         echo "Options:"
         echo "  -h, --help    print this screen and exit"
@@ -438,8 +357,9 @@ function t:test() (
         echo "      like \`cargo test --help\`"
         echo "  ${FUNCNAME[0]} -- -- --help"
         echo "      like \`cargo test -- --help\`"
-        echo "  ${FUNCNAME[0]} --test foo -- bar"
-        echo "      run a test named \`bar\` from an integration test \`foo\`"
+        echo "  ${FUNCNAME[0]} -p foo -E 'test(=bar)'"
+        echo "      like \`cargo nextest -p foo -E 'test(=bar)'\`; run a test"
+        echo "      named \`bar\` from a package \`foo\`"
         u:die -0
     elif [[ "${1:-}" == "--" ]]; then
         shift
@@ -454,3 +374,28 @@ function t:test() (
 
     "${tester}" "$@"
 )
+
+function t:serve() {
+    local d
+
+    if [[ "${1:-}" == -h || "${1:-}" == --help ]]; then
+        echo "Usage: ${FUNCNAME[0]} [-h|--help] [PORT]"
+        echo "Serve a Trustification project test coverage reports"
+        echo ""
+        echo "Options:"
+        echo "  -h, --help    print this screen and exit"
+        echo ""
+        echo "Positional arguments:"
+        echo "  PORT    the port on which to serve the content (default: 8008)"
+        return
+    fi
+
+    d="./target/llvm-cov/html"
+
+    if [[ ! -d "${d}" ]]; then
+        _:error "No test coverage reports to serve"
+        return 1
+    fi
+
+    python -m http.server -d "${d}" "${1:-8008}"
+}

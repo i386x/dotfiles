@@ -5,7 +5,7 @@ function _:compose_up() {
 
     composer="${1:-true}"
     shift
-    "${composer}" up -d "$@"
+    "${composer}" up -d --wait "$@"
 }
 
 function _:compose_down() {
