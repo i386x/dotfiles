@@ -10,6 +10,14 @@ function _:rm_empty_file() {
     fi
 }
 
+function _:check_command() {
+    command -v "${1:-}" >/dev/null 2>&1
+}
+
+function _:check_dep() {
+    rpm -q "${1:-}" >/dev/null 2>&1
+}
+
 # See https://github.com/zesterer/ariadne/blob/main/src/draw.rs
 function _:draw() {
     case "${1:-}" in

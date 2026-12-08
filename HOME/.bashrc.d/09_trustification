@@ -228,12 +228,90 @@ function t:logs() (
     _:compose_logs _:trustification_compose "$@"
 )
 
+function _:trustify_check_deps() {
+    # Runtime dependencies
+    _:check_dep ca-certificates || {
+        _:error "Package ca-certificates is not installed"
+        return 1
+    }
+    _:check_dep krb5-libs || {
+        _:error "Package krb5-libs is not installed"
+        return 1
+    }
+    _:check_dep libxml2 || {
+        _:error "Package libxml2 is not installed"
+        return 1
+    }
+    _:check_dep libzstd || {
+        _:error "Package libzstd is not installed"
+        return 1
+    }
+    _:check_dep lz4-libs || {
+        _:error "Package lz4-libs is not installed"
+        return 1
+    }
+    _:check_dep openssl-libs || {
+        _:error "Package openssl-libs is not installed"
+        return 1
+    }
+    _:check_dep zlib || _:check_dep zlib-ng-compat || {
+        _:error "Package zlib (zlib-ng-compat) is not installed"
+        return 1
+    }
+
+    # Build dependencies
+    _:check_command python || {
+        _:error "Python is not installed"
+        return 1
+    }
+    _:check_dep cmake || {
+        _:error "Package cmake is not installed"
+        return 1
+    }
+    _:check_dep gcc || {
+        _:error "Package gcc is not installed"
+        return 1
+    }
+    _:check_dep gcc-c++ || {
+        _:error "Package gcc-c++ is not installed"
+        return 1
+    }
+    _:check_dep git || {
+        _:error "Package git is not installed"
+        return 1
+    }
+    _:check_dep ninja-build || {
+        _:error "Package ninja-build is not installed"
+        return 1
+    }
+    _:check_dep openssl-devel || {
+        _:error "Package openssl-devel is not installed"
+        return 1
+    }
+    _:check_dep perl-File-Compare || {
+        _:error "Package perl-File-Compare is not installed"
+        return 1
+    }
+    _:check_dep perl-FindBin || {
+        _:error "Package perl-FindBin is not installed"
+        return 1
+    }
+    _:check_dep perl-IPC-Cmd || {
+        _:error "Package perl-IPC-Cmd is not installed"
+        return 1
+    }
+    _:check_dep pkgconf || {
+        _:error "Package pkgconf is not installed"
+        return 1
+    }
+    _:check_dep xz || {
+        _:error "Package xz is not installed"
+        return 1
+    }
+}
+
 function _:trustification_cargo() {
-    CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1} \
-    cargo \
-        --config 'profile.dev.package."*".debug=false' \
-        --config 'profile.test.package."*".debug=false' \
-        "$@"
+    CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS:-1} cargo "$@"
 }
 
 function _:trustify_lint() {
@@ -257,6 +335,8 @@ function _:trustify_lint() {
         u:die -0
     fi
 
+    _:trustify_check_deps || u:die
+
     if [[ -z "${1:-}" ]]; then
         set -- format check clippy openapi schemas
     fi
@@ -264,13 +344,17 @@ function _:trustify_lint() {
     while [[ $# -gt 0 ]]; do
         case "${1:-}" in
             format)
-                _:trustification_cargo fmt --check
+                _:trustification_cargo fmt \
+                    --config 'profile.dev.package."*".debug=false' \
+                    --check
             ;;
             check)
-                _:trustification_cargo check
+                _:trustification_cargo check \
+                    --config 'profile.dev.package."*".debug=false'
             ;;
             clippy)
                 _:trustification_cargo clippy \
+                    --config 'profile.dev.package."*".debug=false' \
                     --all-targets \
                     --all-features \
                     -- \
@@ -282,10 +366,18 @@ function _:trustify_lint() {
                     -D clippy::unimplemented
             ;;
             openapi)
-                _:trustification_cargo xtask openapi
+                _:trustification_cargo run \
+                    --config 'profile.dev.package."*".debug=false' \
+                    -p xtask \
+                    -- \
+                    openapi
             ;;
             schemas)
-                _:trustification_cargo xtask generate-schemas
+                _:trustification_cargo run \
+                    --config 'profile.dev.package."*".debug=false' \
+                    -p xtask \
+                    -- \
+                    generate-schemas
             ;;
             *)
                 u:die "Invalid linter name: \`${1:-}\`"
@@ -328,10 +420,13 @@ function t:lint() (
 )
 
 function _:trustify_test() {
+    _:trustify_check_deps || u:die
+
     RUST_LOG=${RUST_LOG:-info,sqlx=error,sea_orm=error} \
     TRUSTIFY_S3_AWS_REGION=${TRUSTIFY_S3_AWS_REGION:-eu-west-1} \
     TRUSTIFY_S3_AWS_BUCKET=${TRUSTIFY_S3_AWS_BUCKET:-guacsec-migration-dumps} \
     _:trustification_cargo llvm-cov nextest \
+        --config 'profile.dev.package."*".debug=false' \
         --html \
         -j 1 \
         --all-features \

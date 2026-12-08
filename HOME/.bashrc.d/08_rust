@@ -96,6 +96,14 @@ function _:rust_component_add() {
     rustup component add "$@"
 }
 
+function _:rust_target_installed() {
+    rustup target list --installed | grep -qEe '^'"${1:-}"'$'
+}
+
+function _:rust_target_add() {
+    rustup target add "$@"
+}
+
 function _:rust_binary_installed() {
     test -x "${HOME}/.cargo/bin/${1:-}"
 }
@@ -170,6 +178,9 @@ function r:install() {
     _:rust_component_installed llvm-tools || {
         _:rust_component_add llvm-tools-preview
     }
+    _:rust_target_installed wasm32-unknown-unknown || {
+        _:rust_target_add wasm32-unknown-unknown
+    }
 
     _:rust_binary_installed cargo-llvm-cov || {
         _:rust_binary_install cargo-llvm-cov
@@ -177,4 +188,5 @@ function r:install() {
     _:rust_binary_installed cargo-nextest || {
         _:rust_binary_install cargo-nextest --locked
     }
+    _:rust_binary_installed trunk || _:rust_binary_install trunk
 }
